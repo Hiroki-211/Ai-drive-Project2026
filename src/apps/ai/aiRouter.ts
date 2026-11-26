@@ -75,9 +75,10 @@ aiRouter.use(express.json({ limit: BODY_LIMIT }));
 
 
 // ------------------------------
-// 4. ルート（POST /questions は T008 で追加する）
+// 4. ルート
 // ------------------------------
 aiRouter.get('/questions', aiController.getHistory); // 履歴の取得
+aiRouter.post('/questions', aiController.postQuestion); // 質問の送信
 
 
 // ------------------------------
@@ -112,12 +113,16 @@ aiRouter.use((error: unknown, req: Request, res: Response, next: NextFunction) =
   // ログはエラーの名前とコードだけ（メッセージやスタックトレースは出さない）
   const isUnexpected = !(error instanceof AiError) && aiError.code === 'INTERNAL_ERROR';
   const rawCode = (error as { code?: unknown })?.code;
+  const event = logEventFor(req);
+  // 400・404・422 は Gemini を呼ぶ前のエラーなので、geminiCalled は必ず false（REQ-AI-F003）
+  const beforeAi = event === 'ai_question' && aiError.status < 500;
   logAi({
-    event: logEventFor(req),
+    event,
     outcome: 'error',
     httpStatus: aiError.status,
     errorCode: aiError.code,
     upstreamStatus: aiError.upstreamStatus,
+    geminiCalled: beforeAi ? false : undefined,
     errorName: isUnexpected && error instanceof Error ? error.name : undefined,
     dbErrorCode: isUnexpected && typeof rawCode === 'string' ? rawCode : undefined, // pg のエラーコードなど
   });
