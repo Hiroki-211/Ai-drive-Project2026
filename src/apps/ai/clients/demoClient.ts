@@ -38,8 +38,8 @@ export async function generateDemoAnswer(mode: Exclude<AiDemoMode, 'off'>): Prom
       // 予期しないエラーの経路を通す（エラーハンドラで 500 INTERNAL_ERROR になる）
       throw new Error('固定応答モード internal_error');
 
-    default:
-      // 【仮】save_fail は T015 で実装する
-      throw aiErrors.internal();
+    case 'save_fail':
+      // 回答は固定の回答を返す。保存の失敗は aiService が再現する（REQ-AI-D007 の確認用）
+      return DEMO_FIXED_ANSWER;
   }
 }

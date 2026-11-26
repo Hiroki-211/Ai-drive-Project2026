@@ -43,11 +43,12 @@ export const aiController = {
   async postQuestion(req: Request, res: Response): Promise<void> {
     const startedAt = Date.now();
     const question = validateQuestion(req.body);
-    const data = await aiService.answerQuestion(question);
+    const { data, saveFailure } = await aiService.answerQuestion(question);
     logAi({
-      event: 'ai_question', outcome: 'success', httpStatus: 200,
+      event: 'ai_question', outcome: data.saved ? 'success' : 'partial', httpStatus: 200,
       source: data.source, geminiCalled: data.source === 'gemini', saved: data.saved,
       questionLength: [...question].length, durationMs: Date.now() - startedAt,
+      errorName: saveFailure?.errorName, dbErrorCode: saveFailure?.dbErrorCode, // 部分成功の理由（メッセージは出さない）
     });
     const body: ApiResponse<AiQuestionResult> = { status: 'success', data };
     res.status(200).json(body);
