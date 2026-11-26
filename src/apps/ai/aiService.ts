@@ -1,7 +1,15 @@
 import { aiConfig, HISTORY_LIMIT } from './aiConfig';
 import { aiErrors } from './aiErrors';
 import { AiModel } from './aiModel';
-import { AiHistoryData } from './types';
+import { generateDemoAnswer } from './clients/demoClient';
+import { AiHistoryData, AiQuestionResult, AiSource } from './types';
+
+// 生成した回答と、保存に使う生成元・モデルID
+interface GeneratedAnswer {
+  answer: string;
+  source: AiSource;
+  model: string | null;
+}
 
 // DBに接続できないエラーかどうかを判定する（TODO の todoRouter.ts と同じ基準）
 function isDbUnavailable(error: unknown): boolean {
@@ -27,5 +35,39 @@ export class AiService {
       if (isDbUnavailable(error)) throw aiErrors.dbUnavailable();
       throw error; // それ以外はエラーハンドラで500にする
     }
+  }
+
+  // 質問への回答と保存（DES-AI-006 の手順6〜8）。question は検証済み・前後の空白を除いたもの
+  async answerQuestion(question: string): Promise<AiQuestionResult> {
+    const generated = await this.generateAnswer(question);
+
+    // 【仮】保存の待機期限と部分成功（saved: false）は T015 で実装する。それまでは保存の失敗は500になる
+    const saved = await this.model.create({
+      question,
+      answer: generated.answer,
+      source: generated.source,
+      model: generated.model,
+    });
+
+    return {
+      id: saved.id,
+      question,
+      answer: generated.answer,
+      createdAt: saved.createdAt,
+      saved: true,
+      source: generated.source,
+    };
+  }
+
+  // 回答の生成：固定応答モードなら決められた応答、それ以外は Gemini
+  private async generateAnswer(_question: string): Promise<GeneratedAnswer> {
+    if (aiConfig.demoMode !== 'off') {
+      // 固定応答モードでは APIキー・モデルIDを確認しない（spec.md 6.1）
+      const answer = await generateDemoAnswer(aiConfig.demoMode);
+      return { answer, source: 'demo', model: null };
+    }
+
+    // 【仮】Gemini の呼び出し（キー・モデルIDの確認を含む）は T011 で実装する
+    throw aiErrors.internal();
   }
 }

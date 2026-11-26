@@ -3,7 +3,7 @@ import { QUESTION_MAX_LENGTH } from './aiConfig';
 import { aiErrors } from './aiErrors';
 import { AiService } from './aiService';
 import { logAi } from './aiLogger';
-import { AiHistoryData, ApiResponse } from './types';
+import { AiHistoryData, AiQuestionResult, ApiResponse } from './types';
 
 const aiService = new AiService();
 
@@ -40,10 +40,16 @@ export const aiController = {
 
   // POST /api/v1/ai/questions（DES-AI-006）
   // 手順1〜3（ON/OFF・Content-Type・JSON解析）は aiRouter で済んでいる
-  async postQuestion(req: Request, _res: Response): Promise<void> {
-    validateQuestion(req.body);
-
-    // 【仮】回答の生成と保存は T009 で実装する。それまでは検証を通った質問に500を返す
-    throw aiErrors.internal();
+  async postQuestion(req: Request, res: Response): Promise<void> {
+    const startedAt = Date.now();
+    const question = validateQuestion(req.body);
+    const data = await aiService.answerQuestion(question);
+    logAi({
+      event: 'ai_question', outcome: 'success', httpStatus: 200,
+      source: data.source, geminiCalled: data.source === 'gemini', saved: data.saved,
+      questionLength: [...question].length, durationMs: Date.now() - startedAt,
+    });
+    const body: ApiResponse<AiQuestionResult> = { status: 'success', data };
+    res.status(200).json(body);
   },
 };

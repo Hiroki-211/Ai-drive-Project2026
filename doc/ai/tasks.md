@@ -228,6 +228,13 @@
   - 200、`saved: true`、`source: "demo"` が返る。
   - DBに1行増え、`GET` の先頭に出る。
   - ログが `geminiCalled: false` で、本文を含まない。
+- 実施結果（2026-11-26・開発用のDB）：
+  - 手順はすべて期待どおりだった。
+    - `AI_ENABLED=true`・`AI_DEMO_MODE=fixed` で POST すると、`saved: true`・`source: demo` が返った
+    - 履歴の先頭に表示された
+    - DBの行は `source = demo`・`model = NULL` だった
+  - 偽の `pool` での確認（13項目）も通った。
+  - 確認用の行は削除する。
 
 ---
 
