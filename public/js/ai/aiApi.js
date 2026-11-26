@@ -10,8 +10,27 @@ export class AiApi {
 
   // 履歴の取得（doc/ai/spec.md 4.1）
   async getHistory() {
-    const res = await fetch(this.baseUrl);
+    const res = await this.request(this.baseUrl);
     return this.handleResponse(res);
+  }
+
+  // 質問の送信（doc/ai/spec.md 4.2）
+  async postQuestion(question) {
+    const res = await this.request(this.baseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+    return this.handleResponse(res);
+  }
+
+  // 通信自体ができなかった場合は、決まった文言のErrorにする（REQ-AI-F005）
+  async request(url, options) {
+    try {
+      return await fetch(url, options);
+    } catch {
+      throw new Error(NETWORK_ERROR_MESSAGE);
+    }
   }
 
   // 成功時はdataを返し、失敗時はエラーメッセージを持つErrorを投げる
@@ -37,8 +56,13 @@ export class AiApi {
 // ------------------------------
 const api = new AiApi();
 
+const form = document.getElementById('aiForm');
 const questionInput = document.getElementById('aiQuestion');
 const submitButton = document.getElementById('aiSubmit');
+const loadingMessage = document.getElementById('aiLoading');
+const errorMessage = document.getElementById('aiError');
+const answerText = document.getElementById('aiAnswer');
+const saveNotice = document.getElementById('aiSaveNotice');
 const disabledMessage = document.getElementById('aiDisabled');
 const historyLoading = document.getElementById('aiHistoryLoading');
 const historyEmpty = document.getElementById('aiHistoryEmpty');
@@ -114,5 +138,58 @@ async function init() {
     renderHistoryError();
   }
 }
+
+
+// ------------------------------
+// 質問の送信（DES-AI-004 の「送信中・成功・部分成功・失敗」）
+// ------------------------------
+let isSending = false; // 送信中の2回目の送信は無視する（REQ-AI-F004）
+
+// 送信の前に空の質問をはじく（検証の基準はサーバー側。ここでは空かどうかだけを見る）
+function validationMessage() {
+  return `質問は1文字以上${questionInput.maxLength}文字以内で入力してください`;
+}
+
+// 成功（saved: true）：回答を表示し、履歴の先頭に追加する。部分成功（saved: false）：保存の注意を出し、履歴には追加しない
+function renderAnswer(data) {
+  answerText.textContent = data.answer;
+  saveNotice.hidden = data.saved;
+  if (data.saved) {
+    historyList.prepend(createHistoryItem(data));
+    historyEmpty.hidden = true;
+  }
+  questionInput.value = ''; // 成功後は入力欄を空にする（U-05）
+}
+
+async function handleSubmit(event) {
+  event.preventDefault();
+  if (isSending) return;
+
+  const question = questionInput.value;
+  if (question.trim() === '') {
+    errorMessage.textContent = validationMessage();
+    return;
+  }
+
+  isSending = true;
+  setFormEnabled(false);
+  loadingMessage.hidden = false;
+  errorMessage.textContent = '';
+
+  try {
+    const data = await api.postQuestion(question);
+    renderAnswer(data);
+  } catch (error) {
+    // 失敗：message を表示し、質問文は残す。自動では再送しない（REQ-AI-F005・F008）
+    // 503 でも入力欄は無効にしない（利用制限など一時的な原因でも返るため）
+    errorMessage.textContent = error.message;
+  } finally {
+    isSending = false;
+    loadingMessage.hidden = true;
+    setFormEnabled(true);
+  }
+}
+
+form.addEventListener('submit', handleSubmit);
 
 init();
