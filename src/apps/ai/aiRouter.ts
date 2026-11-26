@@ -1,5 +1,6 @@
 import express, { NextFunction, Request, Response, Router } from 'express';
 import { aiConfig, BODY_LIMIT } from './aiConfig';
+import { aiController } from './aiController';
 import { AiError, aiErrors, toErrorBody } from './aiErrors';
 import { logAi } from './aiLogger';
 import { AiHistoryData, ApiResponse } from './types';
@@ -74,8 +75,9 @@ aiRouter.use(express.json({ limit: BODY_LIMIT }));
 
 
 // ------------------------------
-// 4. ルート（GET / POST /questions は T007・T008 で追加する）
+// 4. ルート（POST /questions は T008 で追加する）
 // ------------------------------
+aiRouter.get('/questions', aiController.getHistory); // 履歴の取得
 
 
 // ------------------------------
@@ -109,6 +111,7 @@ aiRouter.use((error: unknown, req: Request, res: Response, next: NextFunction) =
 
   // ログはエラーの名前とコードだけ（メッセージやスタックトレースは出さない）
   const isUnexpected = !(error instanceof AiError) && aiError.code === 'INTERNAL_ERROR';
+  const rawCode = (error as { code?: unknown })?.code;
   logAi({
     event: logEventFor(req),
     outcome: 'error',
@@ -116,6 +119,7 @@ aiRouter.use((error: unknown, req: Request, res: Response, next: NextFunction) =
     errorCode: aiError.code,
     upstreamStatus: aiError.upstreamStatus,
     errorName: isUnexpected && error instanceof Error ? error.name : undefined,
+    dbErrorCode: isUnexpected && typeof rawCode === 'string' ? rawCode : undefined, // pg のエラーコードなど
   });
 
   sendAiError(res, aiError);
