@@ -23,6 +23,12 @@ function getClient(apiKey: string): GoogleGenAI {
   return cachedClient.ai;
 }
 
+// 無効なAPIキーかどうか。Gemini API は無効なキーに 401・403 ではなく 400（理由コード API_KEY_INVALID）を返す
+// （T016 で実際に確認）。理由コードは SDK のエラーメッセージに含まれるエラー本文から取り出す
+function isInvalidApiKey(error: InstanceType<typeof ApiError>): boolean {
+  return error.status === 400 && /"reason"\s*:\s*"API_KEY_INVALID"/.test(error.message);
+}
+
 // SDKのエラーを、エラーの種類に変換する（spec.md 4.3 の対応表）
 function toAiError(error: unknown, timedOut: boolean): AiError {
   if (timedOut) return aiErrors.timeout(); // 504
@@ -30,7 +36,8 @@ function toAiError(error: unknown, timedOut: boolean): AiError {
     const status = error.status;
     if (status === 429) return aiErrors.unavailable(status); // 利用制限
     if (status === 401 || status === 403) return aiErrors.unavailable(status); // 認証エラー（設定の問題）
-    return aiErrors.upstream(status); // 400・404・5xx など
+    if (isInvalidApiKey(error)) return aiErrors.unavailable(status); // 無効なキー（設定の問題）
+    return aiErrors.upstream(status); // それ以外の 400・404・5xx など
   }
   return aiErrors.unavailable(); // 名前解決・接続の失敗など
 }

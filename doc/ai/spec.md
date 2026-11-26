@@ -228,8 +228,10 @@ SDKのエラーの形【確認済み：3.1.0 のコード】：
 | Gemini 側の状況 | 返すエラー |
 |---|---|
 | 利用制限（HTTP 429 相当） | 503 `AI_UNAVAILABLE` |
-| 認証エラー（HTTP 401・403 相当）。キーの誤りや無効化 | 503 `AI_UNAVAILABLE`（ログに「設定の問題」と出す） |
-| リクエストの誤り（HTTP 400 相当。モデルIDの誤りなど） | 502 `AI_UPSTREAM_ERROR` |
+| 認証エラー（HTTP 401・403 相当） | 503 `AI_UNAVAILABLE`（ログの `upstreamStatus` で見分ける） |
+| 無効なAPIキー。**Gemini API は HTTP 400 で、エラー本文の理由コードが `API_KEY_INVALID` になる**（T016 で実際に確認） | 503 `AI_UNAVAILABLE`（ログは `upstreamStatus:400`） |
+| それ以外のリクエストの誤り（HTTP 400 相当） | 502 `AI_UPSTREAM_ERROR` |
+| 存在しないモデルID（T011 で実際に 502 になることを確認） | 502 `AI_UPSTREAM_ERROR` |
 | サーバーエラー（HTTP 5xx 相当） | 502 `AI_UPSTREAM_ERROR` |
 | 名前解決・接続の失敗 | 503 `AI_UNAVAILABLE` |
 | 待機期限を超えた | 504 `AI_TIMEOUT` |
