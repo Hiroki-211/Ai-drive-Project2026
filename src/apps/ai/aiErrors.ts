@@ -17,6 +17,8 @@ export class AiError extends Error {
   readonly code: AiErrorCode;
   // Gemini側のHTTPステータス（ログ用。レスポンスには含めない）
   readonly upstreamStatus?: number;
+  // Gemini を呼び出した後のエラーかどうか（ログ用。REQ-AI-N002）
+  geminiCalled?: boolean;
 
   constructor(status: number, code: AiErrorCode, message: string, upstreamStatus?: number) {
     super(message);

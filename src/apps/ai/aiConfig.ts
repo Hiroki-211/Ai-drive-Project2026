@@ -24,6 +24,9 @@ export const AI_TIMEOUT_MS = 25_000;
 // 保存（INSERT）の待機期限（ミリ秒）【仮の値：U-04 未決。T011 の前に確定する】
 export const SAVE_TIMEOUT_MS = 5_000;
 
+// Gemini の回答の最大トークン数【仮の値：U-03 未決】
+export const MAX_OUTPUT_TOKENS = 2048;
+
 
 // ------------------------------
 // 環境変数の読み込み

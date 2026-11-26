@@ -1,7 +1,9 @@
-import { aiConfig, HISTORY_LIMIT } from './aiConfig';
+import { aiConfig, getGeminiApiKey, HISTORY_LIMIT } from './aiConfig';
 import { aiErrors } from './aiErrors';
+import { logAi } from './aiLogger';
 import { AiModel } from './aiModel';
 import { generateDemoAnswer } from './clients/demoClient';
+import { generateGeminiAnswer } from './clients/geminiClient';
 import { AiHistoryData, AiQuestionResult, AiSource } from './types';
 
 // 生成した回答と、保存に使う生成元・モデルID
@@ -60,14 +62,24 @@ export class AiService {
   }
 
   // 回答の生成：固定応答モードなら決められた応答、それ以外は Gemini
-  private async generateAnswer(_question: string): Promise<GeneratedAnswer> {
+  private async generateAnswer(question: string): Promise<GeneratedAnswer> {
     if (aiConfig.demoMode !== 'off') {
       // 固定応答モードでは APIキー・モデルIDを確認しない（spec.md 6.1）
       const answer = await generateDemoAnswer(aiConfig.demoMode);
       return { answer, source: 'demo', model: null };
     }
 
-    // 【仮】Gemini の呼び出し（キー・モデルIDの確認を含む）は T011 で実装する
-    throw aiErrors.internal();
+    // 手順6：APIキーとモデルIDのどちらかが無ければ503（Gemini は呼ばない）
+    const apiKey = getGeminiApiKey();
+    const model = aiConfig.geminiModel;
+    if (!aiConfig.hasGeminiCredentials || !apiKey || !model) {
+      logAi({ event: 'ai_config', outcome: 'error', configIssue: 'missing_gemini_credentials' });
+      const error = aiErrors.unavailable();
+      error.geminiCalled = false;
+      throw error;
+    }
+
+    const answer = await generateGeminiAnswer(question, { apiKey, model });
+    return { answer, source: 'gemini', model };
   }
 }

@@ -122,7 +122,7 @@ aiRouter.use((error: unknown, req: Request, res: Response, next: NextFunction) =
     httpStatus: aiError.status,
     errorCode: aiError.code,
     upstreamStatus: aiError.upstreamStatus,
-    geminiCalled: beforeAi ? false : undefined,
+    geminiCalled: beforeAi ? false : aiError.geminiCalled, // 5xx は Service・geminiClient が設定した値
     errorName: isUnexpected && error instanceof Error ? error.name : undefined,
     dbErrorCode: isUnexpected && typeof rawCode === 'string' ? rawCode : undefined, // pg のエラーコードなど
   });
