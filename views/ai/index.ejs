@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI質問</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .ai-notice {
+      padding: 8px 12px;
+      background: #fff8e1;
+      border-left: 4px solid #f9a825;
+      text-align: left;
+      font-size: 14px;
+    }
+    .ai-disabled {
+      padding: 8px 12px;
+      background: #eceff1;
+      text-align: left;
+    }
+    .ai-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ai-form textarea {
+      padding: 10px;
+      font-size: 16px;
+      min-height: 5em;
+      resize: vertical;
+    }
+    .ai-form button {
+      align-self: flex-end;
+      padding: 8px 20px;
+    }
+    .ai-loading {
+      color: #555;
+      text-align: left;
+    }
+    .ai-error {
+      min-height: 1.5em;
+      color: #c62828;
+      text-align: left;
+    }
+    .ai-answer,
+    .ai-history-question,
+    .ai-history-answer {
+      white-space: pre-wrap; /* 改行はCSSで表示する（HTMLに変換しない） */
+      word-break: break-word;
+      text-align: left;
+    }
+    .ai-save-notice {
+      color: #8d6e63;
+      text-align: left;
+      font-size: 14px;
+    }
+    .ai-history-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      text-align: left;
+    }
+    .ai-history-item {
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .ai-history-meta {
+      color: #999;
+      font-size: 13px;
+    }
+    .ai-history-question {
+      font-weight: bold;
+    }
+    .ai-demo-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 0 6px;
+      border-radius: 4px;
+      background: #e3f2fd;
+      color: #1565c0;
+      font-size: 12px;
+    }
+    .ai-history-status {
+      color: #999;
+      text-align: left;
+    }
+    .ai-history-error {
+      color: #c62828;
+      text-align: left;
+    }
+  </style>
+</head>
+
+
+<body>
+  <main>
+    <h1>AI質問</h1>
+
+    <!-- REQ-AI-N010: 注意書き -->
+    <p id="aiNotice" class="ai-notice">質問と回答は、ほかの利用者にも公開されます。個人情報は入力しないでください。</p>
+
+    <!-- REQ-AI-F010: AI機能がOFFのときだけ表示 -->
+    <p id="aiDisabled" class="ai-disabled" hidden>現在、AIへの質問と履歴の表示は停止しています</p>
+
+    <!-- REQ-AI-F001・F003・F004: 入力欄と送信ボタン（送信の処理は T013 で追加する） -->
+    <form id="aiForm" class="ai-form">
+      <textarea id="aiQuestion" maxlength="<%= questionMaxLength %>" placeholder="質問を入力（<%= questionMaxLength %>文字以内）" aria-label="質問" disabled></textarea>
+      <button id="aiSubmit" type="submit" disabled>送信</button>
+    </form>
+    <p id="aiLoading" class="ai-loading" role="status" hidden>回答を生成中…</p>
+    <p id="aiError" class="ai-error" role="alert"></p>
+
+    <!-- REQ-AI-F002・D007: 最新の回答 -->
+    <section aria-label="回答">
+      <p id="aiAnswer" class="ai-answer"></p>
+      <p id="aiSaveNotice" class="ai-save-notice" hidden>回答は表示していますが、履歴に保存できませんでした</p>
+    </section>
+
+    <!-- REQ-AI-F006・F007・F009: 履歴 -->
+    <section aria-label="履歴">
+      <h2>履歴</h2>
+      <p id="aiHistoryLoading" class="ai-history-status">読み込み中…</p>
+      <p id="aiHistoryEmpty" class="ai-history-status" hidden>まだ質問はありません</p>
+      <p id="aiHistoryError" class="ai-history-error" hidden>履歴を取得できませんでした</p>
+      <ul id="aiHistoryList" class="ai-history-list"></ul>
+    </section>
+  </main>
+  <script type="module" src="/js/ai/aiApi.js"></script>
+</body>
+</html>

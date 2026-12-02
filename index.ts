@@ -5,6 +5,8 @@ import { pool } from './db';  // db.tsで作成したNeonへの接続を利用�
 // TODOアプリ
 import todoRouter from './src/apps/todo/todoRouter';
 import todoViewRouter from './src/apps/todo/todoViewRouter';
+import aiRouter from './src/apps/ai/aiRouter';
+import aiViewRouter from './src/apps/ai/aiViewRouter';
 
 const app = express(); // Expressアプリケーションを作成
 const port: number = 3000; // ローカルで使用するポート番号
@@ -60,6 +62,8 @@ app.get('/db-sample', async (_req, res) => {
 // TODOアプリ
 app.use('/todo', todoViewRouter); // 画面
 app.use('/api/v1/todos', todoRouter); // API
+app.use('/ai', aiViewRouter); // AIアプリ 画面
+app.use('/api/v1/ai', aiRouter); // AIアプリ API
 
 // ------------------------------
 // サーバー起動
