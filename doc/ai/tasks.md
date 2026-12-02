@@ -463,6 +463,15 @@
   - 応答が AI-T001 の記録とすべて同じ。
   - ビルドが成功する。
   - `index.ts` の差分は4行だけ。`db.ts` と TODO には差分がない。
+- 実施結果（2026-12-02）：
+  - `npm run build`：成功した。
+  - `git diff main`：
+    - 既存のファイル（`index.ts`・`db.ts`・TODO の Router・画面・JS、TOP・DBサンプルの画面、CSS、`tsconfig.json`、`.gitignore`、既存のSQL）のうち、差分があるのは `index.ts` の4行（import 2行・マウント2行）だけだった。
+    - `package.json` は `@google/genai` の1行の追加だけだった。
+  - 既存ルートの応答：本物の `index.ts` を `AI_ENABLED=false`・キーとモデルIDを空にして起動した（ポートだけを差し替え）。DBを使わないルートは、すべて T001 の記録と同じだった（計10項目）。
+    - `/`、`/todo`（301）、`/todo/`、TODO API の不正JSONの 400（本文も同じ）、存在しないURLの404、AI以外のAPIの404、静的ファイル
+    - AI機能がOFFのときの `/ai`・GET・POST も確認した
+  - DBを使うルート（`/api/db-check`・`/db-sample`・TODO の一覧）：利用者が手元のサーバーで確認し、期待どおりだった（2026-12-02）。
 
 ### AI-T019 本番環境でのモード制限【任意】
 - 対応：（要件なし。DES 010 の提案）
