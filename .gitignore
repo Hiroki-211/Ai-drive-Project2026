@@ -15,5 +15,9 @@ dist/
 .vercel/
 
 
+# Claude Code の設定（個人の環境のもの）
+.claude/
+
+
 # npmのエラーログ
 npm-debug.log*
