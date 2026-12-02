@@ -546,7 +546,7 @@ INSERT INTO ai_qa_logs (question, answer, source, model) VALUES ($1, $2, $3, $4)
 | SDKのエラーの形（HTTPステータスの取り出し方） | **確認済み（T002）**：`ApiError.status`。打ち切りは `AbortError`（4.3） | — |
 | モデルID | 【未確認】U-08 が未決のため記入しない。公式ドキュメントの例にあるモデル名は、採用を決めたものではない | U-08 の決定後 |
 | Vercel の実行時間の上限 | **確認済み（T002。公式ドキュメント）**：既定は300秒。上限は Hobby が300秒、Pro・Enterprise が800秒（12章）。**このプロジェクトは Hobby なので、上限は300秒**（2026-12-02 に利用者が確認） | — |
-| Vercel での起動方式（U-12） | **一部確認済み（T002。公式ドキュメント）**：設定なしでデプロイでき、ルート直下の `index.*` で `express` を import し `app.listen` するファイルにも対応している。実際の動作は T020 で確認する | T020 |
+| Vercel での起動方式（U-12） | **確認済み（T020）**：今の `index.ts`（`app.listen` を使い、`app` を export しない形）のまま、Vercel の Preview で AI機能が動いた。設定ファイル（`vercel.json`）は不要 | — |
 | Vercel の Node.js バージョン設定 | **確認済み**：24（22 以上が必要。9.1） | — |
 | `VERCEL_ENV` の名前と値 | 【未確認】（T002 の範囲外） | 6.1 の提案を採用する場合 |
 | Preview のデプロイ保護 | 【未確認】 | Preview で確認する前 |

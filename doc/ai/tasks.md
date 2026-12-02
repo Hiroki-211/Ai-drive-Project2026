@@ -500,6 +500,19 @@
   - デプロイが成功する。
   - `/ai` で送信と履歴の表示ができる。
   - 既存ルートが、ローカルと同じ応答を返す。
+- 実施結果（2026-12-02）：
+  - 途中で見つかった問題と対処：
+    - Preview の `DATABASE_URL` が `feature/todo-v1` ブランチだけに限定されていた。利用者が `feature/ai-app` でも使えるように設定した。
+    - Vercel が依存の `xepress`（npm の security holding package）を悪意のあるパッケージ（MAL-2025-39700）として検出し、デプロイを止めた。依存から削除し（コミット `854a4d6`）、デプロイが通るようになった。`DANGEROUSLY_DEPLOY_MALWARE_XEPRESS` は設定していない。
+    - Redeploy で古いコミットのデプロイを選ぶと、同じエラーになった。`854a4d6` のデプロイを選び直して解決した。
+  - Preview の環境変数（利用者が設定。値は記録しない）：
+    - `AI_ENABLED`・`AI_DEMO_MODE` は Preview だけ
+    - `GEMINI_API_KEY`・`GEMINI_MODEL` は Production と Preview
+    - `DATABASE_URL` は Production と Preview に1つずつ
+    - Production には `AI_ENABLED` を設定していない（本番の AI機能はOFFのまま）
+  - Preview へのデプロイが成功し、固定応答モードと実際の Gemini の両方で、AI機能が動くことを利用者が確認した。
+  - これにより、Vercel での起動方式（U-12）は、今の `index.ts` のままで動くことを確認した。
+  - 未報告：既存ルート（`/`・`/todo`・`/db-sample`・`/api/db-check`）の確認、`/todo` のリダイレクトの有無、Vercel のログの確認、確認用の行の削除。
 
 ### AI-T021 Preview での受入確認（全項目）【発展】
 - 対応：REQ 9章の全項目、N008 ／ DES 023, 022
