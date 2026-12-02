@@ -466,20 +466,23 @@ INSERT INTO ai_qa_logs (question, answer, source, model) VALUES ($1, $2, $3, $4)
 | 項目 | ローカル | Preview | Production |
 |---|---|---|---|
 | 設定する場所 | `.env`（gitignore 済み） | Vercel の環境変数（Preview） | Vercel の環境変数（Production） |
-| `DATABASE_URL` | 開発用のDB | プレビュー用のDB（Neon のブランチなど。U-17） | 本番用のDB |
+| `DATABASE_URL` | 開発用のDB | **本番用と同じDB**（U-17 で分けないと決定。2026-12-02） | 本番用のDB |
 | `AI_ENABLED` | `true` | `true` | 公開するときに `true`。停止するときは `false` |
 | `AI_DEMO_MODE` | 確認する内容に応じて切り替える | 確認する内容に応じて切り替える | `off`（授業のデモでは `fixed`） |
 | `GEMINI_API_KEY` | 開発用のキー | 本番とは別のキー（推奨）。固定応答モードだけで確認するなら不要 | 本番用のキー |
 | `GEMINI_MODEL` | 本番と同じ値 | 本番と同じ値 | U-08 で決めた値【未確認】 |
-| `ai_qa_logs` の作成 | 開発用のDBで 030 を実行 | プレビュー用のDBで 030 を実行 | デプロイする前に本番用のDBで 030 を実行 |
+| `ai_qa_logs` の作成 | 開発用のDBで 030 を実行 | 本番用と同じDBなので、本番用のDBでの実行で兼ねる | Preview で確認する前に、本番用のDBで 030 を実行 |
 
 - 流れ：
   1. `feature/ai-app` を push すると、Preview がデプロイされる
   2. Preview で受入確認（10章）をする
   3. main にマージすると、Production がデプロイされる（README の記載による）
-- プレビュー用のDBを本番と共有すると、確認用のデータが本番の履歴に公開されてしまう。分けることを推奨する（U-17）。
+- Preview と本番でDBを共有する（U-17 で決定）。Preview で確認したデータは本番の履歴にも表示されるので、次のように運用する。
+  - Preview での確認は、質問の頭に「確認用」と付けて送る。
+  - 確認が終わったら、`DELETE FROM ai_qa_logs WHERE question LIKE '確認用%';` で削除する。
+  - Preview での確認は、本番に公開する（本番で `AI_ENABLED=true` にする）前に済ませる。
 - Preview のURLに誰がアクセスできるか（Vercel のデプロイ保護の設定）は【未確認】。
-- Vercel のプロジェクト設定の Node.js バージョンは、22 以上である必要がある（`@google/genai` 3.1.0 の要件）。現在の設定は【未確認】。
+- Vercel のプロジェクト設定の Node.js バージョンは、22 以上である必要がある（`@google/genai` 3.1.0 の要件）。**現在の設定は 24 で、条件を満たしている**（2026-12-02 に利用者が確認）。
 - Vercel 上の Express について（公式ドキュメントによる。12章）：
   - `express.static()` は無視され、`public/**` は Vercel のCDNが配信する。そのため、ローカルで見た `/todo` の 301 リダイレクトが Vercel でも起きるかは【未確認】。Preview で確かめる。
   - 関数が実行時間の上限を超えると、Vercel が 504（`FUNCTION_INVOCATION_TIMEOUT`）を返す。この応答はアプリの標準エラー形式ではないので、画面は通信エラーの文言を表示する（F005）。
@@ -542,9 +545,9 @@ INSERT INTO ai_qa_logs (question, answer, source, model) VALUES ($1, $2, $3, $4)
 | SDKの待機期限・打ち切り・再試行の設定方法 | **確認済み（T002）**：`config.abortSignal`、`httpOptions.timeout`、`httpOptions.retryOptions.attempts`（8.1・8.2） | — |
 | SDKのエラーの形（HTTPステータスの取り出し方） | **確認済み（T002）**：`ApiError.status`。打ち切りは `AbortError`（4.3） | — |
 | モデルID | 【未確認】U-08 が未決のため記入しない。公式ドキュメントの例にあるモデル名は、採用を決めたものではない | U-08 の決定後 |
-| Vercel の実行時間の上限 | **確認済み（T002。公式ドキュメント）**：既定は300秒。上限は Hobby が300秒、Pro・Enterprise が800秒（12章）。このプロジェクトのプランは【未確認】 | U-04 を決めるとき |
+| Vercel の実行時間の上限 | **確認済み（T002。公式ドキュメント）**：既定は300秒。上限は Hobby が300秒、Pro・Enterprise が800秒（12章）。**このプロジェクトは Hobby なので、上限は300秒**（2026-12-02 に利用者が確認） | — |
 | Vercel での起動方式（U-12） | **一部確認済み（T002。公式ドキュメント）**：設定なしでデプロイでき、ルート直下の `index.*` で `express` を import し `app.listen` するファイルにも対応している。実際の動作は T020 で確認する | T020 |
-| Vercel の Node.js バージョン設定 | 【未確認】22 以上が必要（9.1） | T020 の前 |
+| Vercel の Node.js バージョン設定 | **確認済み**：24（22 以上が必要。9.1） | — |
 | `VERCEL_ENV` の名前と値 | 【未確認】（T002 の範囲外） | 6.1 の提案を採用する場合 |
 | Preview のデプロイ保護 | 【未確認】 | Preview で確認する前 |
 | 授業で確定した共通条件 | 未受領（U-01） | 最優先 |
