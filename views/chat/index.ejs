@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>チャット</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .chat-status {
+      color: #555;
+      text-align: left;
+    }
+    .chat-instance {
+      color: #999;
+      font-size: 12px;
+      text-align: left;
+    }
+  </style>
+</head>
+
+
+<body>
+  <%# 値は設定の定数だけ。エスケープ付きの出力タグで data- 属性に入れて JS に渡す（doc/chat/03_design.md DES-CHAT-004・023） %>
+  <main id="chatRoot"
+        data-socket-path="<%= socketPath %>"
+        data-user-name-max="<%= userNameMaxLength %>"
+        data-comment-max="<%= commentMaxLength %>"
+        data-capacity="<%= capacity %>"
+        data-sync-interval-ms="<%= syncIntervalMs %>"
+        data-heartbeat-interval-ms="<%= heartbeatIntervalMs %>">
+    <h1>チャット</h1>
+    <p id="chatStatus" class="chat-status" role="status">接続中…</p>
+    <p id="chatInstance" class="chat-instance" hidden></p>
+  </main>
+  <!-- Socket.IO のクライアント（サーバーが同じ版を配信する） -->
+  <script src="<%= socketPath %>/socket.io.min.js"></script>
+  <script type="module" src="/js/chat/chatApp.js"></script>
+</body>
+</html>

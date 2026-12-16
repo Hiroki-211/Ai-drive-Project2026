@@ -1,5 +1,7 @@
 import express, { Request, Response } from 'express';
 import path from 'path';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
 import { pool } from './db';  // db.tsで作成したNeonへの接続を利用する
 
 // TODOアプリ
@@ -9,9 +11,12 @@ import aiRouter from './src/apps/ai/aiRouter';
 import aiViewRouter from './src/apps/ai/aiViewRouter';
 import aiV2Router from './src/apps/ai/v2/aiV2Router';
 import aiV2ViewRouter from './src/apps/ai/v2/aiV2ViewRouter';
+// リアルタイムチャット
+import chatViewRouter from './src/apps/chat/chatViewRouter';
+import { registerChatSocket } from './src/apps/chat/chatSocketHandlers';
+import { MAX_EVENT_BYTES, SOCKET_PATH } from './src/apps/chat/chatConfig';
 
 const app = express(); // Expressアプリケーションを作成
-const port: number = 3000; // ローカルで使用するポート番号
 
 
 // ------------------------------
@@ -68,12 +73,21 @@ app.use('/ai', aiViewRouter); // AIアプリ 画面
 app.use('/api/v1/ai', aiRouter); // AIアプリ API
 app.use('/ai/v2', aiV2ViewRouter); // AIアプリ V2 画面
 app.use('/api/ai/v2', aiV2Router); // AIアプリ V2 API
+app.use('/chat', chatViewRouter); // リアルタイムチャット 画面（Socket.IO は下の server に組み込む）
 
 // ------------------------------
-// サーバー起動
+// HTTPサーバーと Socket.IO（doc/chat/03_design.md DES-CHAT-003）
+// 待ち受け（listen）は local.ts だけで行う。ここで listen すると同じポートで二重に待ち受けてしまう。
+// Vercel はこの server を使う。
 // ------------------------------
+const server = createServer(app);
 
-
-app.listen(port, (): void => {
-  console.log(`Server started: http://localhost:${port}`);
+const io = new Server(server, {
+  path: SOCKET_PATH, // /api/chat/socket.io
+  transports: ['websocket'], // HTTP long-polling は使わない
+  serveClient: true, // ブラウザ用のライブラリを同じ版で配信する
+  maxHttpBufferSize: MAX_EVENT_BYTES,
 });
+registerChatSocket(io);
+
+export default server;
