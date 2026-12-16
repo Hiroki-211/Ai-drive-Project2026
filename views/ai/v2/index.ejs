@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI会話（V2）</title>
+  <!-- 末尾の / の有無で相対パスが変わらないよう、絶対パスで読み込む（DES-V2-03） -->
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    main {
+      max-width: 960px;
+    }
+    .v2-notice {
+      padding: 8px 12px;
+      background: #fff8e1;
+      border-left: 4px solid #f9a825;
+      text-align: left;
+      font-size: 14px;
+    }
+    .v2-disabled {
+      padding: 8px 12px;
+      background: #eceff1;
+      text-align: left;
+    }
+    .v2-error {
+      min-height: 1.5em;
+      color: #c62828;
+      text-align: left;
+      white-space: pre-wrap;
+    }
+    .v2-layout {
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+      text-align: left;
+    }
+    .v2-side {
+      flex: 0 0 280px;
+    }
+    .v2-body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    @media (max-width: 720px) {
+      .v2-layout {
+        flex-direction: column;
+      }
+      .v2-side {
+        flex-basis: auto;
+        width: 100%;
+      }
+    }
+    .v2-new-form {
+      display: flex;
+      gap: 6px;
+    }
+    .v2-new-form input {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 8px;
+      font-size: 15px;
+    }
+    .v2-new-form button {
+      padding: 8px 12px;
+    }
+    .v2-conversation-list {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+    }
+    .v2-conversation-list li + li {
+      margin-top: 4px;
+    }
+    .v2-conversation-button {
+      display: block;
+      width: 100%;
+      padding: 8px 10px;
+      text-align: left;
+      background: #fafafa;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+    }
+    .v2-conversation-button[aria-current="true"] {
+      background: #e3f2fd;
+      border-color: #1565c0;
+    }
+    .v2-conversation-title {
+      display: block;
+      font-weight: bold;
+      word-break: break-word;
+    }
+    .v2-conversation-date {
+      display: block;
+      color: #999;
+      font-size: 12px;
+    }
+    .v2-status {
+      color: #999;
+    }
+    .v2-status-error {
+      color: #c62828;
+    }
+    .v2-current-title {
+      margin-top: 0;
+      word-break: break-word;
+    }
+    .v2-older-notice {
+      color: #8d6e63;
+      font-size: 14px;
+    }
+    .v2-turn-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .v2-turn {
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .v2-turn-meta {
+      color: #999;
+      font-size: 13px;
+    }
+    .v2-turn-question {
+      font-weight: bold;
+    }
+    .v2-turn-question,
+    .v2-turn-answer {
+      white-space: pre-wrap; /* 改行は CSS で表示する（HTML に変換しない） */
+      word-break: break-word;
+    }
+    .v2-demo-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 0 6px;
+      border-radius: 4px;
+      background: #e3f2fd;
+      color: #1565c0;
+      font-size: 12px;
+    }
+    .v2-question-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .v2-question-form textarea {
+      padding: 10px;
+      font-size: 16px;
+      min-height: 5em;
+      resize: vertical;
+    }
+    .v2-question-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .v2-count {
+      color: #999;
+      font-size: 13px;
+    }
+    .v2-loading {
+      color: #555;
+    }
+  </style>
+</head>
+
+
+<body>
+  <main>
+    <h1>AI会話（V2）</h1>
+
+    <!-- REQ-V2-01・18: 注意書き -->
+    <p id="v2Notice" class="v2-notice">会話は、この環境を使うほかの人にも表示されます。実在の個人情報は入力せず、架空の内容で試してください。</p>
+
+    <!-- REQ-V2-11: V2 の停止中だけ表示 -->
+    <p id="v2Disabled" class="v2-disabled" hidden>現在、AI会話機能（V2）は停止しています</p>
+
+    <!-- REQ-V2-09・10: エラーの表示欄 -->
+    <p id="v2Error" class="v2-error" role="alert"></p>
+
+    <div class="v2-layout">
+      <!-- 左：会話の作成と一覧（REQ-V2-02・04） -->
+      <section class="v2-side" aria-label="会話の一覧">
+        <form id="v2NewForm" class="v2-new-form">
+          <input id="v2Title" type="text" placeholder="会話名（<%= titleMaxLength %>文字以内）" aria-label="会話名"
+                 data-max-length="<%= titleMaxLength %>" autocomplete="off" disabled>
+          <button id="v2NewSubmit" type="submit" disabled>新しい会話</button>
+        </form>
+        <p id="v2ListLoading" class="v2-status">読み込み中…</p>
+        <p id="v2ListEmpty" class="v2-status" hidden>まだ会話はありません</p>
+        <p id="v2ListError" class="v2-status-error" hidden>会話の一覧を取得できませんでした</p>
+        <ul id="v2ConversationList" class="v2-conversation-list"></ul>
+      </section>
+
+      <!-- 右：選んだ会話の往復と質問（REQ-V2-03・06・08） -->
+      <section class="v2-body" aria-label="選んだ会話">
+        <h2 id="v2CurrentTitle" class="v2-current-title" hidden></h2>
+        <p id="v2NoSelection" class="v2-status">会話を選ぶか、新しい会話を作ってください</p>
+        <p id="v2TurnsLoading" class="v2-status" hidden>読み込み中…</p>
+        <p id="v2TurnsError" class="v2-status-error" hidden>やり取りを取得できませんでした</p>
+        <p id="v2OlderNotice" class="v2-older-notice" hidden>古いやり取りは表示していません</p>
+        <p id="v2TurnsEmpty" class="v2-status" hidden>まだ質問はありません</p>
+        <ul id="v2TurnList" class="v2-turn-list"></ul>
+
+        <form id="v2QuestionForm" class="v2-question-form">
+          <!-- maxlength 属性は付けない（UTF-16 の単位で数えるため。上限は JS でコードポイントを数える。DES-V2-04） -->
+          <textarea id="v2Question" placeholder="質問を入力（<%= questionMaxLength %>文字以内）" aria-label="質問"
+                    data-max-length="<%= questionMaxLength %>" disabled></textarea>
+          <div class="v2-question-footer">
+            <span id="v2QuestionCount" class="v2-count">0 / <%= questionMaxLength %></span>
+            <button id="v2QuestionSubmit" type="submit" disabled>送信</button>
+          </div>
+        </form>
+        <p id="v2Loading" class="v2-loading" role="status" hidden>回答を生成中…</p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/js/ai/v2/aiV2Api.js"></script>
+</body>
+</html>

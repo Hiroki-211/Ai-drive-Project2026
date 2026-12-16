@@ -7,6 +7,8 @@ import todoRouter from './src/apps/todo/todoRouter';
 import todoViewRouter from './src/apps/todo/todoViewRouter';
 import aiRouter from './src/apps/ai/aiRouter';
 import aiViewRouter from './src/apps/ai/aiViewRouter';
+import aiV2Router from './src/apps/ai/v2/aiV2Router';
+import aiV2ViewRouter from './src/apps/ai/v2/aiV2ViewRouter';
 
 const app = express(); // Expressアプリケーションを作成
 const port: number = 3000; // ローカルで使用するポート番号
@@ -64,6 +66,8 @@ app.use('/todo', todoViewRouter); // 画面
 app.use('/api/v1/todos', todoRouter); // API
 app.use('/ai', aiViewRouter); // AIアプリ 画面
 app.use('/api/v1/ai', aiRouter); // AIアプリ API
+app.use('/ai/v2', aiV2ViewRouter); // AIアプリ V2 画面
+app.use('/api/ai/v2', aiV2Router); // AIアプリ V2 API
 
 // ------------------------------
 // サーバー起動
