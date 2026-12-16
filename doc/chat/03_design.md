@@ -620,7 +620,7 @@ ORDER BY id ASC;
 ### 11.1 未確定事項
 | ID | 内容 | 確定のしかた | 確定しなかった場合 |
 |---|---|---|---|
-| U-01 | Express の自動検出で `export default server`（`http.Server`）を入口にでき、`/api/chat/socket.io/` の Upgrade が関数に届くか | 段階1の早期デプロイ（DES-CHAT-030） | Vercel の例と同じ `path`（`/api/socket-io/socket.io` など）への変更、`vercel.json` の追加を検討し、依頼者に報告する |
+| U-01 | Express の自動検出で `export default server`（`http.Server`）を入口にでき、`/api/chat/socket.io/` の Upgrade が関数に届くか | **解決（2026-12-16、TASK-CHAT-A5）**：Preview で `chat_connect` を確認。接続から約300秒で切れ、約3秒後に別のインスタンスに再接続した（06_test_results.md） | Vercel の例と同じ `path`（`/api/socket-io/socket.io` など）への変更、`vercel.json` の追加を検討し、依頼者に報告する |
 | U-02 | 接続中にサーバー側のタイマーが動くか | 今回の設計はタイマーに頼らないので、確定しなくてよい。段階1で参考として観察する | — |
 | U-03 | Hobby の利用枠で、5人が常時接続したときの Provisioned Memory などの使用量が収まるか | Preview での確認中に Vercel の Usage を見る | 依頼者に報告（Production で止める、接続を閉じる条件を足すなど） |
 | U-04 | 既存の `pool`（`max: 2`）で、同期（毎秒5文程度）と TODO・AI の処理が待たされないか | 段階3で5人接続中に TODO・AI を操作して確かめる | `db.ts` は変えずにチャット専用の `Pool` を作る案を依頼者に相談する |
