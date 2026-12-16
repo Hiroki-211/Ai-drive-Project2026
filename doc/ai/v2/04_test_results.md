@@ -2,7 +2,7 @@
 
 - 確認日：2026-12-16
 - 根拠となる文書：[03_implementation_plan.md](./03_implementation_plan.md)（実装手順書 v0.2。以下「TASK-V2-xx」）、[01_requirements.md](./01_requirements.md)、[02_design.md](./02_design.md)
-- 確認した環境：ローカル（Windows 11、Node.js v24.19.0）。DB は Neon（Production・Preview と同じ branch。要件定義書 U-10）。公開環境（Vercel）での確認はまだしていない。
+- 確認した環境：ローカル（Windows 11、Node.js v24.19.0）。DB は Neon（Production・Preview と同じ branch。要件定義書 U-10）。公開環境（Vercel）は、Preview で V2 の停止だけを確かめた（Production は未実施）。
 - 実施者の表記：
   - **Claude**：Claude Code が API を呼んで確かめたもの（Node の fetch・curl）。`.env` は書き換えず、起動するときに環境変数を渡した。
   - **学生**：学生がブラウザや Neon の SQL Editor で確かめたもの。
@@ -16,8 +16,8 @@
 | 区分 | 結果 |
 |---|---|
 | 必須の確認観点（同じ会話の追加質問・混入防止・再読み込み後の再開・不正な ID・AI と保存の失敗・V1 などへの影響・停止） | ローカルではすべて OK |
-| NG | なし |
-| 未実施 | 画面からの失敗の確認のうち `upstream_error` 以外（TASK-V2-22）、`ai_qa_logs` の件数の比較（TASK-V2-23 の一部）、`AI_V2_ENABLED=TRUE`・`AI_ENABLED=false` での停止（TASK-V2-24 の一部）、Vercel の Preview・Production での停止の確認、コミット・Pull Request（TASK-V2-03・26） |
+| NG | なし。Vercel の環境変数に `AI_V2_ENABLED=true` が設定されていた件（TASK-V2-24）は、削除して再デプロイし、Preview で停止を確かめた（対応済み） |
+| 未実施 | 画面からの失敗の確認のうち `upstream_error` 以外（TASK-V2-22）、`ai_qa_logs` の件数の比較（TASK-V2-23 の一部）、`AI_V2_ENABLED=TRUE`・`AI_ENABLED=false` での停止（TASK-V2-24 の一部）、Production での停止の確認（マージの後）、Pull Request（TASK-V2-26） |
 | 気づいた問題 | 実装の確認で、curl の `-d` に書いた日本語が文字化けして保存された（会話 ID 1・2）。サーバーではなく送る側の問題で、手順書 0.4 に対処を書いた |
 
 ---
@@ -49,7 +49,7 @@
 ### TASK-V2-03 設計文書のコミット
 | 確認項目 | 実測 | 判定 |
 |---|---|---|
-| コミット | 「コミットしない」方針のため、していない | 未実施 |
+| コミット | 実装の途中ではコミットせず、確認が終わった後に学生がコミット・push した | OK |
 
 ### TASK-V2-04 V2 のテーブルの作成（学生）
 | 確認項目 | 実測 | 判定 |
@@ -206,8 +206,9 @@
 | `AI_V2_ENABLED=false`（学生） | V2 が停止した | OK |
 | `AI_V2_ENABLED=TRUE`、`AI_ENABLED=false` | 未実施 | 未実施 |
 | 戻した後に V2 が使えること（学生） | `.env` に足して起動し直すと使えた | OK |
-| Vercel の環境変数（Production・Preview） | 未実施 | 未実施 |
-| Preview：4つの API・`/ai/v2/`・`/`・`/todo` | 未実施（push していない） | 未実施 |
+| Vercel の環境変数（Production・Preview）（学生） | 最初は `AI_V2_ENABLED=true` が設定されていた（`AI_ENABLED=false` のため V2 は止まっていたが、`AI_ENABLED` を `true` にすると V2 が動いてしまう設定で、REQ-V2-17 に反する）。→ `AI_V2_ENABLED` を削除した | NG → 対応済み |
+| Preview：4つの API・`/ai/v2/`・`/`・`/todo`（学生） | `AI_V2_ENABLED` を削除して再デプロイした後、V2 は停止中の表示、`/`・`/todo` は動く | OK |
+| Production | 未実施（`main` にマージした後に確かめる） | 未実施 |
 
 ### TASK-V2-25 秘密情報・ログ・表示の安全性（Claude）
 | 確認項目 | 実測 | 判定 |
