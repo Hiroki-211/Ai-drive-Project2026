@@ -84,6 +84,20 @@
     .chat-count.is-over {
       color: #c62828;
     }
+    .chat-notice {
+      padding: 12px;
+      margin-bottom: 16px;
+      border: 1px solid #f0c36d;
+      background: #fff8e1;
+      text-align: left;
+    }
+    .chat-notice p {
+      margin: 0 0 8px;
+    }
+    .chat-notice-actions {
+      display: flex;
+      gap: 8px;
+    }
   </style>
 </head>
 
@@ -100,6 +114,27 @@
     <h1>チャット</h1>
     <p id="chatStatus" class="chat-status" role="status">接続中…</p>
     <p id="chatInstance" class="chat-instance" hidden></p>
+
+    <%# 満席・利用できない・接続できないときの案内（DES-CHAT-004・005） %>
+    <section id="chatFull" class="chat-notice" hidden>
+      <p>このルームは満席です（定員<%= capacity %>名）。しばらくしてから再試行してください。</p>
+      <div class="chat-notice-actions">
+        <button type="button" class="chat-retry">再試行</button>
+      </div>
+    </section>
+    <section id="chatUnavailable" class="chat-notice" hidden>
+      <p id="chatUnavailableText">現在チャットを利用できません。時間をおいて再度お試しください。</p>
+      <div class="chat-notice-actions">
+        <button type="button" class="chat-retry">再試行</button>
+        <button type="button" class="chat-reload">再読み込み</button>
+      </div>
+    </section>
+    <section id="chatFailed" class="chat-notice" hidden>
+      <p>接続できませんでした。ページを再読み込みしてください。</p>
+      <div class="chat-notice-actions">
+        <button type="button" class="chat-reload">再読み込み</button>
+      </div>
+    </section>
 
     <ol id="chatMessages" class="chat-messages" aria-live="polite" hidden></ol>
     <p id="chatEmpty" class="chat-empty" hidden>まだ投稿はありません</p>

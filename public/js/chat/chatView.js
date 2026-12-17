@@ -1,4 +1,4 @@
-// 画面の描画（doc/chat/03_design.md DES-CHAT-004・023）
+// 画面の描画（doc/chat/03_design.md DES-CHAT-004・005・023）
 // 利用者の値は textContent だけで表示する。innerHTML などは使わない。
 
 const list = document.getElementById('chatMessages');
@@ -7,6 +7,12 @@ const statusText = document.getElementById('chatStatus');
 const instanceText = document.getElementById('chatInstance');
 const errorText = document.getElementById('chatError');
 const form = document.getElementById('chatForm');
+const notices = {
+  full: document.getElementById('chatFull'),
+  unavailable: document.getElementById('chatUnavailable'),
+  failed: document.getElementById('chatFailed'),
+};
+const unavailableText = document.getElementById('chatUnavailableText');
 
 const timeFormat = new Intl.DateTimeFormat('ja-JP', {
   timeZone: 'Asia/Tokyo',
@@ -50,10 +56,19 @@ export function renderMessages(messages) {
 
 // 一覧とフォームの表示・非表示
 export function showRoom(visible) {
+  const wasHidden = list.hidden;
   list.hidden = !visible;
   form.hidden = !visible;
   emptyText.hidden = !visible || list.children.length > 0;
-  if (visible) list.scrollTop = list.scrollHeight;
+  if (visible && wasHidden) list.scrollTop = list.scrollHeight;
+}
+
+// 案内（'full'・'unavailable'・'failed'・null）。1つだけ表示する
+export function showNotice(kind, message) {
+  for (const [name, element] of Object.entries(notices)) element.hidden = name !== kind;
+  if (kind === 'unavailable') {
+    unavailableText.textContent = message || '現在チャットを利用できません。時間をおいて再度お試しください。';
+  }
 }
 
 export function showStatus(message) {
