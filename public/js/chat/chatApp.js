@@ -1,8 +1,9 @@
 // チャット画面の入口（doc/chat/03_design.md DES-CHAT-005・013・014・016・017・022）
 // 状態：connecting → joining → joined ／ full ／ unavailable ／ reconnecting ／ failed
-// 同期（chat:sync）は TASK-CHAT-E1 で足す。
+// 新着は2つの道で届く：同じインスタンスからは chat:message（すぐ）、別のインスタンスからは chat:sync（約2秒ごと。DES-CHAT-015）
+// どちらも投稿IDで1つにするので、二重には表示しない。
 import { request, socket, startTimers, stopTimers } from './chatConnection.js';
-import { addMessages, clearMessages, getMessages } from './chatMessageStore.js';
+import { addMessages, clearMessages, getMaxId, getMessages } from './chatMessageStore.js';
 import { renderMessages, showError, showInstance, showNotice, showRoom, showStatus } from './chatView.js';
 
 const root = document.getElementById('chatRoot');
@@ -16,14 +17,14 @@ const USER_NAME_MAX = Number(root.dataset.userNameMax);
 const COMMENT_MAX = Number(root.dataset.commentMax);
 const USER_NAME_KEY = 'chatUserName'; // localStorage：次回もユーザー名を入れておく
 const SEAT_KEY = 'chatSeatToken'; // sessionStorage（タブごと）：再接続で席を引き継ぐ
-const MAX_HEARTBEAT_FAILURES = 3;
+const MAX_CHECK_FAILURES = 3; // 延長・同期が続けてこの回数失敗したら利用不可にする
 
 let state = 'connecting';
 let joining = false; // 入室の要求中（同時に2回送らない）
 let sending = false; // 送信中（二重送信を防ぐ）
+let syncing = false; // 同期の要求中（返事が遅くても重ねて送らない）
 let pendingId = null; // 応答がなかった投稿を、同じIDで再送するため
-let heartbeatFailures = 0;
-let checkProblem = false; // 延長に失敗していて、席を確かめられていない
+const failures = { heartbeat: 0, sync: 0 }; // 延長・同期の、続けて失敗した回数
 let connectionGeneration = 0; // 切断のたびに増やす。古い接続への返事を無視するため
 
 const STATUS_TEXT = {
@@ -104,7 +105,31 @@ function updateForm() {
   commentCount.textContent = `${length} / ${COMMENT_MAX}`;
   commentCount.classList.toggle('is-over', length > COMMENT_MAX);
   // 入室中で、席を確かめられていて、送信中でなく、入力が正しいときだけ押せる
-  sendButton.disabled = state !== 'joined' || checkProblem || sending || !isValidInput();
+  sendButton.disabled = state !== 'joined' || hasCheckProblem() || sending || !isValidInput();
+}
+
+// ------------------------------
+// 延長・同期の成否（席を確かめられないあいだは投稿を止める）
+// ------------------------------
+const hasCheckProblem = () => failures.heartbeat > 0 || failures.sync > 0;
+
+function resetChecks() {
+  failures.heartbeat = 0;
+  failures.sync = 0;
+}
+
+function checkSucceeded(kind) {
+  const hadProblem = hasCheckProblem();
+  failures[kind] = 0;
+  if (hadProblem && !hasCheckProblem()) showError('');
+  updateForm();
+}
+
+function checkFailed(kind, res) {
+  failures[kind] += 1;
+  showError('接続状態を確認できません。しばらくお待ちください');
+  updateForm();
+  if (failures[kind] >= MAX_CHECK_FAILURES) setState('unavailable', res.message);
 }
 
 // ------------------------------
@@ -141,13 +166,12 @@ async function join() {
   }
 
   writeStorage(sessionStorage, SEAT_KEY, res.seatToken);
-  heartbeatFailures = 0;
-  checkProblem = false;
+  resetChecks();
   addMessages(res.messages); // 入室中に届いた新着・再接続前の投稿と、投稿IDで1つにする
   renderMessages(getMessages());
   showInstance(res.instanceId);
   setState('joined');
-  startTimers(heartbeat);
+  startTimers(heartbeat, sync);
 }
 
 // ------------------------------
@@ -160,10 +184,7 @@ async function heartbeat() {
   if (state !== 'joined' || generation !== connectionGeneration) return; // 待っている間に状態が変わった
 
   if (res.ok) {
-    if (checkProblem) showError('');
-    heartbeatFailures = 0;
-    checkProblem = false;
-    updateForm();
+    checkSucceeded('heartbeat');
     return;
   }
   if (res.code === 'SEAT_LOST' || res.code === 'NOT_JOINED') {
@@ -172,20 +193,46 @@ async function heartbeat() {
     return;
   }
   if (res.code === 'DISCONNECTED') return; // disconnect の処理に任せる
+  checkFailed('heartbeat', res); // DB 障害・応答なし：投稿を止め、続けて失敗したら利用不可にする
+}
 
-  // DB 障害・応答なし：投稿を止め、続けて失敗したら利用不可にする
-  heartbeatFailures += 1;
-  checkProblem = true;
-  showError('接続状態を確認できません。しばらくお待ちください');
-  updateForm();
-  if (heartbeatFailures >= MAX_HEARTBEAT_FAILURES) setState('unavailable', res.message);
+// ------------------------------
+// 同期（約2秒ごと）：手元の最大の投稿IDより後を DB から受け取る
+// ------------------------------
+async function sync() {
+  if (state !== 'joined' || syncing) return;
+  syncing = true;
+  const generation = connectionGeneration;
+  const res = await request('chat:sync', { afterId: getMaxId() });
+  syncing = false;
+  if (state !== 'joined' || generation !== connectionGeneration) return; // 待っている間に状態が変わった
+
+  if (res.ok) {
+    checkSucceeded('sync');
+    if (res.truncated) {
+      // 長く止まっていて返しきれなかった：間が抜けた一覧にしないよう、入室し直して最新20件から表示する
+      clearMessages();
+      renderMessages([]);
+      join();
+      return;
+    }
+    if (addMessages(res.messages) > 0) renderMessages(getMessages()); // 新しい投稿があるときだけ描画する
+    return;
+  }
+  if (res.code === 'SEAT_LOST' || res.code === 'NOT_JOINED') {
+    showError(res.message);
+    join();
+    return;
+  }
+  if (res.code === 'DISCONNECTED') return;
+  checkFailed('sync', res);
 }
 
 // ------------------------------
 // 投稿
 // ------------------------------
 async function send() {
-  if (state !== 'joined' || checkProblem || sending || !isValidInput()) return;
+  if (state !== 'joined' || hasCheckProblem() || sending || !isValidInput()) return;
   sending = true;
   updateForm();
   pendingId ??= crypto.randomUUID();
@@ -271,7 +318,10 @@ nameInput.addEventListener('input', () => {
 
 // タブが表に戻ったら、すぐに延長する（裏のタブではタイマーが遅れるため）
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && state === 'joined') heartbeat();
+  if (document.visibilityState === 'visible' && state === 'joined') {
+    heartbeat();
+    sync();
+  }
 });
 
 // 前回のユーザー名を入れておく

@@ -29,16 +29,20 @@ export async function request(event, payload) {
 
 // ------------------------------
 // タイマー（変数1つずつで持ち、開始の前に必ず止める。二重に動かさない）
-// 同期（chat:sync）のタイマーは TASK-CHAT-E1 で足す
 // ------------------------------
+const SYNC_INTERVAL_MS = Number(root.dataset.syncIntervalMs);
 let heartbeatTimer = null;
+let syncTimer = null;
 
-export function startTimers(onHeartbeat) {
+export function startTimers(onHeartbeat, onSync) {
   stopTimers();
   heartbeatTimer = setInterval(onHeartbeat, HEARTBEAT_INTERVAL_MS);
+  syncTimer = setInterval(onSync, SYNC_INTERVAL_MS);
 }
 
 export function stopTimers() {
   clearInterval(heartbeatTimer);
+  clearInterval(syncTimer);
   heartbeatTimer = null;
+  syncTimer = null;
 }

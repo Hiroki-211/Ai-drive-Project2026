@@ -22,6 +22,14 @@ FROM (
 ) AS latest
 ORDER BY id ASC;`;
 
+// M2 同期：ルームで、指定した ID より後の投稿を古い順に最大N件
+const SQL_AFTER = `
+SELECT id, user_name, comment, created_at
+FROM chat_messages
+WHERE room_id = $1 AND id > $2
+ORDER BY id ASC
+LIMIT $3;`;
+
 // M4 再送の確認：保存済みの投稿を読む
 const SQL_FIND_BY_CLIENT_ID =
   'SELECT id, user_name, comment, created_at FROM chat_messages WHERE client_message_id = $1 AND room_id = $2;';
@@ -50,6 +58,12 @@ export async function insertMessage(roomId: string, input: NewChatMessage): Prom
 // ルームの最新 limit 件を古い順に返す
 export async function findLatest(roomId: string, limit: number): Promise<ChatMessage[]> {
   const res = await pool.query<DbChatMessageRow>(SQL_LATEST, [roomId, limit]);
+  return res.rows.map(toMessage);
+}
+
+// ルームで afterId より後の投稿を、古い順に最大 limit 件返す
+export async function findAfter(roomId: string, afterId: number, limit: number): Promise<ChatMessage[]> {
+  const res = await pool.query<DbChatMessageRow>(SQL_AFTER, [roomId, afterId, limit]);
   return res.rows.map(toMessage);
 }
 

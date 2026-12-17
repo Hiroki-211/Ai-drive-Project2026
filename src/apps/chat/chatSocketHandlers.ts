@@ -1,11 +1,11 @@
 // Socket.IO のイベント処理（doc/chat/03_design.md DES-CHAT-007・008・013・014・016・018・026）
-// 入室・投稿・延長・切断で、DB の席を使う。同期（chat:sync）は TASK-CHAT-E1 で足す。
+// 入室・投稿・延長・同期・切断で、DB の席を使う。
 import { Server, Socket } from 'socket.io';
 import { CAPACITY, INSTANCE_ID, SEAT_TTL_SECONDS, SOCKET_ROOM } from './chatConfig';
 import { ChatError, chatErrors, isDbUnavailable } from './chatErrors';
 import { ChatLogEvent, logChat } from './chatLogger';
 import * as chatService from './chatService';
-import { parseResumeToken, validateSend } from './chatValidation';
+import { parseResumeToken, validateAfterId, validateSend } from './chatValidation';
 
 type Ack = (body: object) => void;
 type Handler = (payload: unknown) => Promise<object>;
@@ -84,7 +84,7 @@ async function withSeat<T>(socket: Socket, run: (seatToken: string) => Promise<T
   }
 }
 
-const KNOWN_EVENTS = new Set(['chat:join', 'chat:send', 'chat:heartbeat']);
+const KNOWN_EVENTS = new Set(['chat:join', 'chat:send', 'chat:heartbeat', 'chat:sync']);
 
 export function registerChatSocket(io: Server): void {
   // 接続の失敗（long-polling の要求など）
@@ -143,6 +143,14 @@ export function registerChatSocket(io: Server): void {
     handleEvent(socket, 'chat:heartbeat', 'chat_heartbeat', async () => {
       await withSeat(socket, (token) => chatService.heartbeat(token));
       return { expiresInMs: SEAT_TTL_SECONDS * 1000 };
+    });
+
+    // 同期（ブラウザが2秒ごとに送る）：別のインスタンスで保存された投稿も DB から返す（DES-CHAT-015）
+    // 成功のログは出さない（2秒ごとで多すぎるため。DES-CHAT-028）。失敗は handleEvent がログに出す
+    handleEvent(socket, 'chat:sync', 'chat_sync', async (payload) => {
+      requireSeat(socket); // 入室していない接続は、検証もせずに拒否
+      const afterId = validateAfterId(payload);
+      return withSeat(socket, (token) => chatService.syncMessages(token, afterId));
     });
 
     // 切断：席を解放する。失敗してもログだけ（期限切れで回収される。DES-CHAT-019）
