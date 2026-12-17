@@ -132,3 +132,74 @@
 | `git status` に確認用スクリプトがない | ない | OK |
 | 補足 | 投稿IDが 4〜28（25件）・29 になっているのは、TASK-CHAT-B1 の制約の確認でエラーになった3回の INSERT が IDENTITY の値を使ったため（PostgreSQL の通常の動作）。ID に欠番があっても、並び順・同期は「大小」だけを使うので影響しない | 記録 |
 | DB に残した確認用の投稿 | 26件（`確認用 1`〜`25` と `再送の確認`）。TASK-CHAT-E6 で削除する | 記録 |
+
+## TASK-CHAT-C1 サーバーの入力検証と、イベントの共通処理
+- 実施日：2026-12-17
+- 変更：`src/apps/chat/chatValidation.ts`（新規。`validateSend`・`validateAfterId`・`parseResumeToken`）、`chatSocketHandlers.ts`（`handleEvent`・`toChatError`・`safeAck` を追加）
+- 確認：一時的なスクリプト `chat-validation-check.ts` を `npx tsx` で実行し、実行後に削除した（コミットしていない）。`handleEvent` は、登録された処理を保存するだけの仮の socket で呼び出して確認した
+
+| 確認項目 | 実測 | 判定 |
+|---|---|---|
+| `validateSend` の境界（26件） | すべて期待どおり（PASS 26 / FAIL 0）。payload が配列・null、型違い、UUID でない → `BAD_REQUEST`。ユーザー名が空・全角空白だけ・21文字・改行・タブ → `VALIDATION_ERROR`（userName）。コメントが空白だけ・改行だけ・501文字・制御文字 → `VALIDATION_ERROR`（comment）。20文字・絵文字20個・500文字・絵文字500個・改行入りのコメントは OK | OK |
+| 前処理 | `' 名前 '` → `名前`、`a\r\nb` → `a\nb`、大文字の UUID → 小文字 | OK |
+| `validateAfterId` | 0 は OK。-1・1.5・文字列・INTEGER の上限超え → `BAD_REQUEST` | OK |
+| `parseResumeToken` | UUID はそのまま、それ以外・null は `null` | OK |
+| `handleEvent`：成功 | ack `{"ok":true,…}` | OK |
+| `handleEvent`：満席 | ack `ROOM_FULL`。ログは `outcome: rejected` | OK |
+| `handleEvent`：DB 障害（`ECONNREFUSED`） | ack `DB_UNAVAILABLE` と利用者向けの文言。ログに `errorName`・`dbErrorCode` だけ（エラーのメッセージにあった接続先の名前は出ない） | OK |
+| `handleEvent`：予期しない例外・pg の制約違反（`23514`） | ack `INTERNAL_ERROR` と汎用の文言。エラーのメッセージ（SQL の文字列など）は ack にもログにも出ない | OK |
+| `handleEvent`：ack がない | ログ `BAD_REQUEST` だけで、処理しない | OK |
+| `handleEvent`：ack の中で例外 | 外に出ず、プロセスは終了コード 0 | OK |
+| `npm run build`・型の確認（`src/apps/chat/*.ts`） | どちらもエラーなし | OK |
+
+## TASK-CHAT-C2 仮の入室と投稿・配信（サーバー）
+- 実施日：2026-12-17
+- 変更：`src/apps/chat/chatService.ts`（新規。`loadHistory`・`sendMessage`）、`chatSocketHandlers.ts`（`chat:join`（仮。席なし）・`chat:send` を登録）
+- 確認：`npm run dev` で起動し、Node 24 の組み込み `WebSocket` で Socket.IO の手順を実行する一時的なクライアントを3つ（A・B は入室、C は入室しない）つないで確認した。スクリプトは実行後に削除した
+
+| 確認項目 | 実測 | 判定 |
+|---|---|---|
+| 入室前の `chat:send`（C） | `NOT_JOINED`。保存も配信もされない | OK |
+| `chat:join`（A・B） | `ok: true`、20件（最初 `確認用 7`、最後 `再送の確認`。B3 の26件の最新20件）、`capacity: 5`、`instanceId` あり | OK |
+| `chat:send`（A） | `ok: true`、`id: 31`、`duplicated: false`。ユーザー名の前後の空白が除かれて保存された | OK |
+| 同じルームへの配信 | A（送信者）と B に `chat:message` が1回ずつ届いた。入室していない C には届かない | OK |
+| `<script>` を含む投稿 | 文字のまま保存・配信された（無害化は表示のときに行う。C3・C4 で確認） | OK |
+| 同じ clientMessageId で再送 | `ok: true`、`duplicated: true`、同じ `id: 31`。B への配信は増えない（1回のまま） | OK |
+| 不正な送信（空白だけ・数値・501文字・名前に改行・ack なし） | `VALIDATION_ERROR`（comment）・`BAD_REQUEST`・`VALIDATION_ERROR`（comment）・`VALIDATION_ERROR`（userName）・ログだけ。どれも配信されない | OK |
+| 後から入室した C | 最新20件の最後が `id 31` | OK |
+| ログ | `chat_connect`・`chat_join`・`chat_send`（成功は `commentLength` だけ、失敗は `code`）・`chat_disconnect`。本文・ユーザー名は出ていない | OK |
+| 補足 | 投稿IDが 31 になったのは、B3 の再送の確認（ON CONFLICT で保存されなかった INSERT）が ID 30 を使ったため。再送もログでは `chat_send` の `success` として出る | 記録 |
+| 保存に失敗したときに配信しないこと | 未確認（C4 の No.9、Wi-Fi を切る確認で行う） | — |
+| DB に増えた確認用の投稿 | 1件（`確認用A`、ID 31）。累計27件。TASK-CHAT-E6 で削除する | 記録 |
+
+## TASK-CHAT-C3 投稿フォームと表示（ブラウザ）
+- 実施日：2026-12-17
+- 変更：`views/chat/index.ejs`（一覧・空の表示・フォーム・文字数・エラー表示と CSS）、`public/js/chat/chatApp.js`（入室（仮）・投稿・新着・入力の確認）、`chatConnection.js`・`chatMessageStore.js`・`chatView.js`（新規）
+- 画面での動作の確認は TASK-CHAT-C4 で行う
+
+| 確認項目 | 実測 | 判定 |
+|---|---|---|
+| ブラウザ JS の構文 | 4ファイルとも `node --check` でエラーなし（ES モジュールとして確認） | OK |
+| 投稿のストア（Node で確認） | 重複する ID は1つ、ID の昇順、整数でない ID は入れない、130件入れると新しい100件（31〜130）だけ残る、`getMaxId` は最大の ID | OK |
+| `innerHTML` などの使用 | `public/js/chat/` になし（コメントの1行だけ）。EJS に `<%-` なし | OK |
+| `/chat` と JS の配信 | `/chat` 200。4つの JS は 200、`text/javascript` | OK |
+| 入力欄の `maxlength` | ユーザー名 40、コメント 1000（上限の2倍）。文字数の表示 `0 / 500` | OK |
+| `npm run build` | 成功 | OK |
+
+## TASK-CHAT-C4 2タブでの確認
+- 実施日：2026-12-17
+- 確認したのは本人（ローカル、`npm run dev`、ブラウザの2タブ）。本人の報告は「全て OK」
+- No.5（開発者ツールの Console からの検証を通さない送信）は、同じ内容を TASK-CHAT-C2 で生の WebSocket のクライアントから確認済みのため、本人の確認は省略してよいとした
+
+| No. | 操作 | 期待結果 | 判定 |
+|---|---|---|---|
+| 1 | タブ1で「確認用A」が「こんにちは」を送る | 両方のタブに再読み込みなしで表示。タブ1では1回だけ | OK |
+| 2 | SQL Editor で最新の行を見る | 1 の投稿が保存されている | OK |
+| 3 | タブ2を再読み込み | 最新20件が古い順、1 の投稿が最後 | OK |
+| 4 | コメントを空・空白だけ・全角空白だけ | 送信ボタンが押せない | OK |
+| 5 | 検証を通さない送信 | エラーの文言、DB の件数が増えない | OK（TASK-CHAT-C2 で確認） |
+| 6 | `<script>alert(1)</script>`、`<img src=x onerror=alert(1)>`、`"><b>太字</b>` を送る | 実行されず、太字にならず、文字のとおりに両方のタブに表示。再読み込み後も同じ | OK |
+| 7 | 「1行目」Shift+Enter「2行目」 | 2行で表示 | OK |
+| 8 | 絵文字を含めて上限ちょうど（500文字）／501文字 | 500文字は保存、501文字は送れない | OK |
+| 9 | Wi-Fi を切ってから送る | 「現在チャットを利用できません…」、どちらのタブにも出ない、入力は残る、サーバーは止まらない（保存に失敗した投稿を配信しないことの確認） | OK |
+| 10 | Wi-Fi を戻して同じ内容をもう一度送る | 保存・表示される | OK |

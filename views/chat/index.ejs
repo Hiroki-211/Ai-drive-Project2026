@@ -15,6 +15,75 @@
       font-size: 12px;
       text-align: left;
     }
+    .chat-error {
+      min-height: 1.5em;
+      color: #c62828;
+      text-align: left;
+    }
+    .chat-messages {
+      list-style: none;
+      max-height: 50vh;
+      overflow-y: auto;
+      padding: 0;
+      margin: 0 0 16px;
+      text-align: left;
+      border: 1px solid #eee;
+    }
+    .chat-message {
+      padding: 8px 10px;
+      border-bottom: 1px solid #eee;
+    }
+    .chat-message:last-child {
+      border-bottom: none;
+    }
+    .chat-message-name {
+      font-weight: bold;
+    }
+    .chat-message-time {
+      margin-left: 8px;
+      color: #999;
+      font-size: 12px;
+    }
+    /* 改行は CSS で表示し、<br> を組み立てない（DES-CHAT-023） */
+    .chat-message-comment {
+      margin: 4px 0 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .chat-empty {
+      color: #999;
+      text-align: left;
+    }
+    .chat-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+    .chat-form label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .chat-form input,
+    .chat-form textarea {
+      padding: 8px;
+      font-size: 16px;
+      font-family: inherit;
+    }
+    .chat-form-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .chat-count {
+      color: #555;
+      font-size: 14px;
+    }
+    .chat-count.is-over {
+      color: #c62828;
+    }
   </style>
 </head>
 
@@ -31,6 +100,26 @@
     <h1>チャット</h1>
     <p id="chatStatus" class="chat-status" role="status">接続中…</p>
     <p id="chatInstance" class="chat-instance" hidden></p>
+
+    <ol id="chatMessages" class="chat-messages" aria-live="polite" hidden></ol>
+    <p id="chatEmpty" class="chat-empty" hidden>まだ投稿はありません</p>
+
+    <%# maxlength は上限の2倍（UTF-16 の単位で数えるため。上限の判定は JS の文字数の表示で行う。DES-CHAT-004） %>
+    <form id="chatForm" class="chat-form" hidden novalidate>
+      <label>
+        ユーザー名（<%= userNameMaxLength %>文字まで）
+        <input id="chatUserName" type="text" autocomplete="nickname" maxlength="<%= userNameMaxLength * 2 %>">
+      </label>
+      <label>
+        コメント（<%= commentMaxLength %>文字まで。Enter で送信、Shift+Enter で改行）
+        <textarea id="chatComment" rows="3" maxlength="<%= commentMaxLength * 2 %>"></textarea>
+      </label>
+      <div class="chat-form-footer">
+        <span id="chatCommentCount" class="chat-count">0 / <%= commentMaxLength %></span>
+        <button id="chatSend" type="submit" disabled>送信</button>
+      </div>
+    </form>
+    <p id="chatError" class="chat-error" role="alert"></p>
   </main>
   <!-- Socket.IO のクライアント（サーバーが同じ版を配信する） -->
   <script src="<%= socketPath %>/socket.io.min.js"></script>
